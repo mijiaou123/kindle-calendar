@@ -1,0 +1,94 @@
+
+name: Kindle Weather Dashboard
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,37 * * * *'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: kindle-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build calendar renderer
+        run: docker build -t kindle-calendar .
+
+      - name: Generate Guangzhou dashboard
+        run: |
+          mkdir -p public
+
+          docker run --rm -i \
+            -e LOCATION_NAME="广州" \
+            -e LATITUDE=23.1291 \
+            -e LONGITUDE=113.2644 \
+            -e TIMEZONE=Asia/Shanghai \
+            -e SCREEN_WIDTH=1072 \
+            -e SCREEN_HEIGHT=1448 \
+            -v "$PWD/public:/output" \
+            --entrypoint python \
+            kindle-calendar - <<'PY'
+          from server.app import create_app
+          from PIL import Image
+          from io import BytesIO
+
+          app = create_app()
+
+          with app.test_client() as client:
+              for page, filename in [
+                  ("today", "dashboard.png"),
+                  ("month", "month.png"),
+                  ("week", "week.png")
+              ]:
+                  response = client.get(
+                      f"/dashboard.png?page={page}&lang=zh",
+                      headers={"Accept": "image/png"}
+                  )
+
+                  if response.status_code != 200:
+                      raise RuntimeError(
+                          f"Render failed: {response.status_code}"
+                      )
+
+                  image = Image.open(BytesIO(response.data))
+                  image = image.convert("L")
+
+                  assert image.size == (1072, 1448)
+
+                  image.save("/output/" + filename)
+                  print("Generated:", filename)
+          PY
+
+          cp public/dashboard.png public/index.png
+
+          echo '<html><body style="margin:0"><img src="dashboard.png" style="max-width:100%"></body></html>' > public/index.html
+
+      - name: Upload dashboard
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
