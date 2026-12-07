@@ -26,51 +26,15 @@ jobs:
       - name: Build calendar renderer
         run: docker build -t kindle-calendar .
 
-      - name: Generate Guangzhou dashboard
+      - name: Generate custom Guangzhou almanac
         run: |
           mkdir -p public
 
-          docker run --rm -i \
-            -e LOCATION_NAME="广州" \
-            -e LATITUDE=23.1291 \
-            -e LONGITUDE=113.2644 \
-            -e TIMEZONE=Asia/Shanghai \
-            -e SCREEN_WIDTH=1072 \
-            -e SCREEN_HEIGHT=1448 \
+          docker run --rm \
             -v "$PWD/public:/output" \
             --entrypoint python \
-            kindle-calendar - <<'PY'
-          from server.app import create_app
-          from PIL import Image
-          from io import BytesIO
-
-          app = create_app()
-
-          with app.test_client() as client:
-              for page, filename in [
-                  ("almanac", "dashboard.png"),
-                  ("today", "today.png"),
-                  ("month", "month.png"),
-                  ("week", "week.png")
-              ]:
-                  response = client.get(
-                      f"/dashboard.png?page={page}&lang=zh",
-                      headers={"Accept": "image/png"}
-                  )
-
-                  if response.status_code != 200:
-                      raise RuntimeError(
-                          f"Render failed: {response.status_code}"
-                      )
-
-                  image = Image.open(BytesIO(response.data))
-                  image = image.convert("L")
-
-                  assert image.size == (1072, 1448)
-
-                  image.save("/output/" + filename)
-                  print("Generated:", filename)
-          PY
+            kindle-calendar \
+            -m server.custom_almanac
 
           cp public/dashboard.png public/index.png
 
