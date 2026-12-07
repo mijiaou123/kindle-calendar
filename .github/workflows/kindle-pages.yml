@@ -48,6 +48,7 @@ jobs:
 
           with app.test_client() as client:
               for page, filename in [
+                  ("almanac", "dashboard.png"),
                   ("today", "dashboard.png"),
                   ("month", "month.png"),
                   ("week", "week.png")
