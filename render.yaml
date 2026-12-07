@@ -17,8 +17,8 @@ services:
       - key: TIMEZONE
         value: Asia/Shanghai
       - key: SCREEN_WIDTH
-        value: "758"
+        value: "1072"
       - key: SCREEN_HEIGHT
-        value: "1024"
+        value: "1448"
       - key: FONT_PATH
         value: /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
